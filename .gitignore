@@ -1,5 +1,6 @@
 node_modules/
 data/
+_site/
 *.log
 *.zip
 !Trend-Desk-Chrome.zip

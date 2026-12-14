@@ -2,12 +2,12 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Trend Desk · 热门视频库</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
+  <title>Trend Desk · 热门视频库</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
 </head>
 <body>
   <header><div class="bar page">
-    <a class="brand" href="/"><img src="/icon.svg" alt="" width="36" height="36">Trend Desk</a>
+    <a class="brand" href="./"><img src="./icon.svg" alt="" width="36" height="36">Trend Desk</a>
     <nav><button data-tab="top" class="selected">热门趋势</button><button data-tab="all">全部视频</button><button data-tab="saved">我的收藏</button></nav>
     <button id="plugin" class="muted-btn" data-icon="plugin">下载插件</button>
   </div></header>
@@ -34,8 +34,14 @@
   <dialog id="install" aria-label="下载插件"><section><div class="detail-bar"><b>Chrome 下载插件</b><button class="close" data-icon="close" aria-label="关闭"></button></div>
     <p>在 Jump on the Trend 的视频详情页，直接选择主片或同款下载。使用工作台时无需安装。</p>
     <ol><li>下载并解压插件包，保留解压后的文件夹。</li><li>在 Chrome 地址栏打开 <code>chrome://extensions</code>，开启开发者模式。</li><li>点击「加载已解压的扩展程序」，选择包含 manifest.json 的文件夹。</li><li>刷新<a href="https://jumponthetrend.app/trends/wassup-been-a-minute-ai-trend/" target="_blank" rel="noreferrer">示例详情页 ↗</a>，右下角可选版本。</li></ol>
-    <a href="/plugin.zip" download class="primary" data-icon="download">下载插件 ZIP</a></section>
+    <a href="./plugin.zip" download="Trend-Desk-Chrome.zip" class="primary" data-icon="download">下载插件 ZIP</a></section>
   </dialog>
+  <dialog id="save-online" aria-label="保存视频"><section>
+    <div class="detail-bar"><b>保存视频</b><button class="close" data-icon="close" aria-label="关闭"></button></div>
+    <h2></h2><p>打开 MP4 后，在播放器菜单中选择「下载」，或右键选择「视频另存为」。</p>
+    <a id="mp4-link" target="_blank" rel="noreferrer" class="primary" data-icon="download">打开 MP4 ↗</a>
+    <div class="links"><button id="show-plugin">安装一键下载插件</button><a id="detail-link" target="_blank" rel="noreferrer">原站详情 ↗</a></div>
+  </section></dialog>
   <div id="toast" role="status" hidden></div>
 </body>
 </html>

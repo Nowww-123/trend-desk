@@ -5,7 +5,16 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.
 function make(tag,cls='',text=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;}
 const labels={top:'热门',dance:'舞蹈',funny:'搞笑',transform:'变装转场',pets:'萌宠',memes:'热梗',cinematic:'电影感',action:'动作',emotional:'情感',couples:'情侣',friends:'多人',solo:'单人',real:'TikTok 趋势',cars:'汽车',christmas:'圣诞节',photo:'图集预览','sunrise-on-the-reaping':'饥饿游戏','jensen-huang':'黄仁勋','spotify-wrapped':'Spotify 年度回顾','he-wanna-pay-full-price':'Full Price','eagles-cowboys-thanksgiving':'感恩节'};
 const tabs={top:'热门趋势',all:'全部视频',saved:'我的收藏'};
-let feed={rows:[],cats:{}},tab='top',tag='',expanded=false,limit=24,selected,version=0,toastTimer,requestId=0;
+const online=document.documentElement.dataset.mode==='pages';
+const origin='https://jumponthetrend.app';
+const poster=row=>online?(row.poster?origin+row.poster:''):'/poster/'+row.id;
+const variants=row=>row.files?.length?row.files:[{path:row.loop}];
+let feed={rows:[],cats:{}},tab=online?'all':'top',tag='',expanded=false,limit=24,selected,version=0,toastTimer,requestId=0;
+if(online){
+  $('#sync').title='刷新已发布目录';$('#sync').setAttribute('aria-label',$('#sync').title);
+  $('#install p').textContent='在原站保存主片或同款。安装 v1.1 版后，刷新本页也可以直接点击下载。';
+  document.querySelector('nav').prepend($('[data-tab=all]'));
+}
 const saved=new Set(JSON.parse(localStorage.getItem('trend-desk-favorites')||'[]'));
 const viewer=$('#viewer'),player=$('#player');
 const label=k=>labels[k]||feed.cats[k]||k;
@@ -16,6 +25,14 @@ async function json(path,options){const res=await fetch(path,options);if(!res.ok
 function star(btn,id){const on=saved.has(id);btn.setAttribute('aria-pressed',on);btn.title=on?'取消收藏':'收藏';btn.setAttribute('aria-label',btn.title);btn.replaceChildren(icon('save',on));btn.onclick=()=>{if(saved.has(id))saved.delete(id);else saved.add(id);localStorage.setItem('trend-desk-favorites',JSON.stringify([...saved]));star(btn,id);if(viewer.open||tab==='saved')render();tell(saved.has(id)?'已存到本机收藏':'已取消收藏');};}
 const downloading=new Set();
 async function download(row,i,btn){
+  if(online){
+    const file=variants(row)[i];
+    $('#mp4-link').href=origin+file.path;
+    $('#detail-link').href=origin+row.path;
+    $('#save-online h2').textContent=row.title;
+    $('#save-online').showModal();
+    return;
+  }
   const key=`${row.id}/${i}`;if(downloading.has(key))return;downloading.add(key);btn.disabled=true;btn.classList.add('busy');
   try{
     const res=await fetch('/download/'+key);
@@ -28,7 +45,7 @@ async function download(row,i,btn){
 }
 function card(r){
   const article=make('article','card');const visual=make('button','cover');visual.setAttribute('aria-label','播放 '+r.title);visual.onclick=()=>openVideo(r);
-  const img=make('img');img.loading='lazy';img.decoding='async';img.alt='';img.src='/poster/'+r.id;img.onerror=()=>{img.hidden=true;visual.prepend(make('span','fallback','封面暂不可用'));};
+  const img=make('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=poster(r);img.onerror=()=>{img.hidden=true;visual.prepend(make('span','fallback','封面暂不可用'));};
   const play=make('span','play');play.append(icon('play',true));
   const duration=r.seconds?Math.floor(r.seconds/60)+':'+String(Math.round(r.seconds%60)).padStart(2,'0'):'图集';
   visual.append(img,play,make('span','duration',duration));
@@ -40,6 +57,7 @@ function card(r){
   if(r.views){const count=make('span','views',views(r.views));count.prepend(icon('eye'));meta.append(count);}
   if(chips.length)meta.append(make('span','topic',chips.map(label).join(' · ')));
   const dl=make('button','dl');dl.title='下载主视频';dl.setAttribute('aria-label','下载 '+r.title);dl.append(icon('download'));dl.onclick=()=>download(r,0,dl);
+  if(online){dl.dataset.detail=r.path;dl.dataset.file=variants(r)[0].path;}
   bottom.append(meta,dl);article.append(visual,save,title,bottom);return article;
 }
 function render(){
@@ -65,14 +83,15 @@ async function openVideo(row){
   selected=row;const ticket=++requestId;version=0;
   $('#video-title').textContent=row.title;$('#facts').textContent=[row.views?'约 '+views(row.views)+' 次播放':'',row.seconds?row.seconds+' 秒':'图集预览',row.cats.filter(c=>c!=='top').slice(0,3).map(label).join(' · ')].filter(Boolean).join('  /  ');
   $('#desc').textContent=row.desc;$('#source').href='https://jumponthetrend.app'+row.path;$('#original').hidden=true;
-  $('#versions').replaceChildren();$('#get').disabled=true;star($('#save'),row.id);player.poster='/poster/'+row.id;
+  $('#versions').replaceChildren();$('#get').disabled=true;star($('#save'),row.id);player.poster=poster(row);
   $('#video-status').textContent='正在读取视频…';viewer.showModal();
   try{
-    const files=await json('/api/item/'+row.id);if(ticket!==requestId)return;
+    const files=online?variants(row):await json('/api/item/'+row.id);if(ticket!==requestId)return;
     const select=i=>{
       version=i;const item=files[i];$('#original').hidden=!item.source;if(item.source)$('#original').href=item.source;
       $('#versions').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('chosen',i===j));
-      $('#video-status').textContent='加载中…';player.src=`/watch/${row.id}/${i}`;player.play().catch(()=>{});
+      $('#video-status').textContent='加载中…';player.src=online?origin+item.path:`/watch/${row.id}/${i}`;player.play().catch(()=>{});
+      if(online){$('#get').dataset.detail=row.path;$('#get').dataset.file=item.path;}
       $('#get').disabled=false;$('#get').onclick=()=>download(row,i,$('#get'));
     };
     function updateLabels(){
@@ -88,7 +107,7 @@ async function openVideo(row){
     updateLabels();
     player.onloadedmetadata=async()=>{
       const i=version;
-      if(files[i]?.cached)return;
+      if(online||files[i]?.cached)return;
       try{
         const current=await json('/api/item/'+row.id);
         if(ticket!==requestId||current[i]?.path!==files[i].path)return;
@@ -102,27 +121,30 @@ player.oncanplay=()=>$('#video-status').textContent='';player.onerror=()=>{if(vi
 viewer.onclose=()=>{requestId++;player.onloadedmetadata=null;player.pause();player.removeAttribute('src');player.load();};
 document.querySelectorAll('dialog').forEach(d=>{d.querySelector('.close').onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close();};});
 $('#plugin').onclick=()=>$('#install').showModal();
+$('#show-plugin').onclick=()=>{$('#save-online').close();$('#install').showModal();};
 function switchTab(t){tab=t;tag='';expanded=false;limit=24;$('#query').value='';render();}
 document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>switchTab(el.dataset.tab));
 $('#query').oninput=()=>{tab='all';limit=24;tag='';render();};$('#order').onchange=()=>{limit=24;render();};
 $('#clear').onclick=()=>switchTab('all');$('#more').onclick=()=>{limit+=24;render();};
 async function refresh(){
   try{
-    const current=await json('/api/feed');
+    const current=online?await json('./feed.json',{cache:'no-cache'}):await json('/api/feed');
     const changed=!feed.updated || current.updated!==feed.updated;
     feed=current;feed.rows.forEach(r=>r.search=[r.title,r.id,r.keywords,r.desc,...r.cats,...r.cats.map(label)].join(' ').toLowerCase());
     $('#state').textContent=feed.failure||(feed.busy?'同步中…':feed.updated?`已同步 ${time(feed.updated)} · 每 ${feed.interval/3600000} 小时更新`:'正在初始化目录…');
     $('#state').title=feed.next?'下次同步 '+time(feed.next):'';
     $('#state').classList.toggle('error',!!feed.failure);
     const hot=feed.hot;
-    $('#hot-cache').textContent=hot?`热门已缓存 ${hot.ready}/${hot.total}${hot.failed?' · '+hot.failed+' 条失败':''}`:'';
+    $('#hot-cache').textContent=online?`全库 ${feed.rows.length} 条 · 热门 ${feed.rows.filter(r=>r.cats.includes('top')).length} 条`:hot?`热门已缓存 ${hot.ready}/${hot.total}${hot.failed?' · '+hot.failed+' 条失败':''}`:'';
     if(changed)render();
     clearTimeout(refresh.timer);
     if(feed.busy||hot&&hot.ready+hot.failed<hot.total)refresh.timer=setTimeout(refresh,8000);
-  }catch{$('#state').textContent='服务连接失败，请检查工作台是否已启动';}
+    return true;
+  }catch{$('#state').textContent=online?'目录获取失败，点击刷新重试':'服务连接失败，请检查工作台是否已启动';return false;}
 }
 $('#sync').onclick=async()=>{
   const btn=$('#sync');btn.disabled=true;btn.classList.add('busy');
+  if(online){const ok=await refresh();tell(ok?'已刷新公开目录':'无法获取目录，请稍后重试');btn.disabled=false;btn.classList.remove('busy');return;}
   try{const before=feed.updated;const result=await json('/api/sync',{method:'POST',headers:{'X-Trend-Desk':'sync'}});await refresh();tell(result.failure||(before===feed.updated?'刚刚已同步，请稍后再试':`同步完成 · 新增 ${feed.added} 条`));}
   catch{tell('同步失败，已保留当前目录');}finally{btn.disabled=false;btn.classList.remove('busy');}
 };

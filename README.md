@@ -1,6 +1,16 @@
 # Trend Desk 热门视频工作台
 
+**[直接打开在线工作台](https://nowww-123.github.io/trend-desk/)** · [下载 Chrome 插件](https://nowww-123.github.io/trend-desk/plugin.zip)
+
 Trend Desk 把 Jump on the Trend 的公开趋势目录整理成一个可搜索的视频库。你可以按分类、时长、播放量或收录时间筛选，在同一个窗口里对比不同作者的版本。仓库也包含一个可以独立使用的 Chrome 下载插件。
+
+## 在线版
+
+在线版默认显示全部视频，点击「热门趋势」可单独查看源站热门。封面和视频由原站提供。GitHub Actions 按每 6 小时一次的计划更新目录，并优先更新热门的同款信息，其他条目分批补齐。浏览器刷新按钮只重新读取已发布的目录。目录抓取失败时保留上次发布的页面。
+
+点击下载图标后，选择「打开 MP4」，通过播放器菜单下载或右键另存为。安装 v1.1 及以上的 Chrome 插件可以直接在公开工作台点击下载。插件会打开一个临时的来源标签页，在详情页核对视频版本，使用原站的下载链接。没有匹配时可手动保存。使用前请确认对素材的使用授权。
+
+公开版只发布网页、公开目录和插件。团队登录、媒体缓存和手动触发采集由下方的本机版提供。各个地址的收藏分别保存在当前浏览器中。
 
 ## 快速启动
 
@@ -23,7 +33,7 @@ npm start
 
 在 Jump on the Trend 网站直接下载时，解压 `Trend-Desk-Chrome.zip`，在 Chrome 地址栏输入 `chrome://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的文件夹。保留这个文件夹。刷新[示例详情页](https://jumponthetrend.app/trends/wassup-been-a-minute-ai-trend/)，点右下角的「趋势视频下载」。如需停用，回到扩展程序页关闭开关或移除插件。
 
-插件可以单独使用。它只在指定网站的趋势页面执行，读取该页公开列出的站内 MP4，优先使用有声主片。同款预览可能没有音轨。请另行核实画面、肖像和音乐的广告使用授权。
+插件可以单独使用。它只在 Jump on the Trend 趋势页面和上方链接的公开工作台执行，读取详情页公开列出的站内 MP4，优先使用有声主片。同款预览可能没有音轨。请另行核实画面、肖像和音乐的广告使用授权。
 
 ## 同事一起使用
 
@@ -43,7 +53,7 @@ npm start
 
 ## 选用的工具
 
-采集端使用 [Cheerio](https://github.com/cheeriojs/cheerio) 解析公开目录与详情页，Node.js 负责定时同步和文件缓存。Chrome 插件与采集端共用 `extension/media.js`。修改插件后可以进入 `extension` 目录运行 `zip -X ../Trend-Desk-Chrome.zip manifest.json media.js panel.js`，更新工作台提供的插件包。
+采集端使用 [Cheerio](https://github.com/cheeriojs/cheerio) 解析公开目录与详情页，Node.js 负责定时同步和文件缓存。Chrome 插件与采集端共用 `extension/media.js`。修改插件后可以进入 `extension` 目录运行 `zip -X ../Trend-Desk-Chrome.zip manifest.json media.js panel.js desk.js bridge.js`，更新工作台提供的插件包。
 
 ## 许可证
 

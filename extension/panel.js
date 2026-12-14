@@ -21,4 +21,11 @@
     link.download = `${v.id}-${i ? v.path.split('/').pop().split('?')[0] : v.audio ? 'sound.mp4' : 'loop.mp4'}`;
     root.querySelector('div').append(link);
   });
+  chrome.runtime.sendMessage({type:'ready'}).then(file=>{
+    if(!file)return;
+    const index=files.findIndex(v=>v.path.split('?')[0]===file.split('?')[0]);
+    const match=index>=0?index:file.split('?')[0]===`/trends/${files[0].id}/loop.mp4`?0:-1;
+    if(match>=0)root.querySelectorAll('a')[match].click();
+    return chrome.runtime.sendMessage({type:'submitted',ok:match>=0});
+  }).catch(()=>{});
 })();

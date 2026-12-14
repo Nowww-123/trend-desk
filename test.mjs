@@ -9,6 +9,22 @@ const mod=existsSync(new URL('./source.mjs',import.meta.url))?await import('./so
 const card=`<a class="tc" data-cats="dance friends top real solo" href="/trends/hill-ai-trend/"><div class="poster"><img src="/cards/hill.webp?v=1"><video data-loop="/trends/hill/loop.mp4?v=2"></video></div><b>Hill &amp; Lake</b><span class="sc">Three friends</span><small>≈44.8M views · 1–3 people · 15s</small></a>`;
 const page=`<button data-cat="dance">Dance <small>3</small></button>${card}${card}<a class="tc" data-cats="photo" href="/trends/pic-ai-trend/"><b>Picture</b></a>`;
 const detail=`<script>window.T0 = {"slug":"hill","audio":true,"sound":"/trends/hill/sound.mp4?v=3","source":{"by":"@creator","url":"https://www.tiktok.com/@creator/video/1"}};</script><script type="application/ld+json">{"@type":"VideoObject","creator":{"name":"@abc"},"contentUrl":"https://jumponthetrend.app/trends/hill/popular/12.mp4","url":"https://www.tiktok.com/@abc/video/12"}</script>`;
+test('公开站独立构建，使用相对路径，只发布白名单文件和公开目录',async()=>{
+  const {publish}=await import('./pages.mjs');
+  const dir=await mkdtemp(join(tmpdir(),'desk-pages-'));
+  const site=join(dir,'web');
+  const feed=await publish(site,async path=>path==='/trends/'?page:detail);
+  const {readdir}=await import('node:fs/promises');
+  assert.deepEqual((await readdir(site)).sort(),['app.js','feed.json','icon.svg','index.html','plugin.zip','style.css']);
+  const html=await readFile(join(site,'index.html'),'utf8');
+  assert.match(html,/data-mode="pages"/);assert.doesNotMatch(html,/(src|href)="\//);
+  assert.equal(feed.rows.length,1);assert.equal(feed.rows[0].files.length,2);
+  assert.equal(feed.rows[0].files[0].path,'/trends/hill/sound.mp4?v=3');
+  const second=await publish(join(dir,'second'),async path=>path==='/trends/'?page:Promise.reject(Error('offline')),feed);
+  assert.equal(second.rows[0].first,feed.rows[0].first);
+  assert.deepEqual(second.rows[0].files,feed.rows[0].files);
+  await assert.rejects(publish(join(dir,'empty'),async()=>'<html></html>'));
+});
 test('目录去重并保留分类、数值和时长，排除纯图片',()=>{
   assert.ok(mod.catalog); const rows=mod.catalog(page).rows;
   assert.equal(rows.length,1); assert.equal(rows[0].title,'Hill & Lake');assert.equal(rows[0].views,44800000);assert.equal(rows[0].seconds,15);assert.ok(rows[0].cats.includes('top'));
@@ -24,10 +40,10 @@ test('无法解析的目录不得覆盖快照，重复更新保留首次发现�
   assert.equal(a.rows[0].first,b.rows[0].first);assert.equal(b.added,0);assert.equal(b.rows[0].views,45000000);
   await assert.rejects(mod.sync(file,async()=>'<html>error</html>'));assert.deepEqual(JSON.parse(await readFile(file,'utf8')),b);
 });
-test('下载插件仅在指定域的趋势页面运行',async()=>{
+test('下载插件仅在原站和公开工作台运行，无额外 API 权限',async()=>{
   assert.ok(existsSync(new URL('./extension/manifest.json',import.meta.url)));
   const m=JSON.parse(await readFile(new URL('./extension/manifest.json',import.meta.url),'utf8'));
-  assert.deepEqual(m.content_scripts.flatMap(x=>x.matches),['https://jumponthetrend.app/trends/*']);
+  assert.deepEqual(m.content_scripts.flatMap(x=>x.matches),['https://jumponthetrend.app/trends/*','https://nowww-123.github.io/trend-desk/*']);
   assert.deepEqual(m.permissions??[],[]);
 });
 test('实际接口分开主片和同款，支持拖动播放，拒绝未知资源',async t=>{
