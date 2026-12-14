@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Trend Desk · 趋势视频下载",
+  "description": "在 Jump on the Trend 详情页保存站内主视频和同款，优先有声版本。",
+  "version": "1.0.0",
+  "content_scripts": [{
+    "matches": ["https://jumponthetrend.app/trends/*"],
+    "js": ["media.js", "panel.js"],
+    "run_at": "document_idle"
+  }]
+}

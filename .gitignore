@@ -1,0 +1,14 @@
+node_modules/
+data/
+*.log
+*.zip
+!Trend-Desk-Chrome.zip
+*.mp4
+*.mov
+*.webm
+Wassup-Been-a-Minute/
+.env
+.env.*
+*.key
+*.pem
+.DS_Store

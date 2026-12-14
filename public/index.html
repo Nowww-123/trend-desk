@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Trend Desk · 热门视频库</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><div class="bar page">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="36" height="36">Trend Desk</a>
+    <nav><button data-tab="top" class="selected">热门趋势</button><button data-tab="all">全部视频</button><button data-tab="saved">我的收藏</button></nav>
+    <button id="plugin" class="muted-btn" data-icon="plugin">下载插件</button>
+  </div></header>
+  <main class="page">
+    <div class="headline"><div><h1 id="title">热门趋势</h1><span id="count"></span></div>
+      <div class="right"><label class="search"><span data-icon="search"></span><input type="search" id="query" placeholder="搜索全库 · 视频、分类或关键词" aria-label="搜索视频"></label><button id="sync" data-icon="sync" title="立即同步" aria-label="立即同步"></button></div>
+    </div>
+    <div class="filters"><div id="tags"></div><div class="sort"><span data-icon="sort"></span><select id="order" aria-label="排序"><option value="source">来源排序</option><option value="views">播放量最高</option><option value="new">最新收录</option><option value="short">时长最短</option></select></div></div>
+    <div class="status"><span id="state" role="status">正在读取视频目录…</span><span id="hot-cache"></span><span id="hint">播放量为来源站估算</span></div>
+    <div id="grid" aria-live="polite"></div>
+    <div id="empty" hidden><h2>没有匹配的视频</h2><p></p><button class="primary" id="clear">查看全部视频</button></div>
+    <button id="more" hidden>加载更多</button>
+    <footer><a href="https://jumponthetrend.app/trends/" target="_blank" rel="noreferrer">Jump on the Trend ↗</a><span>站内预览版本 · 视频和音乐版权归原作者，使用前请确认授权</span></footer>
+  </main>
+  <dialog id="viewer" aria-label="视频详情">
+    <div class="detail"><div class="stage"><video id="player" controls playsinline autoplay></video><div id="video-status" role="status"></div></div>
+      <section><div class="detail-bar"><span>视频详情</span><button class="close" data-icon="close" aria-label="关闭"></button></div>
+        <h2 id="video-title"></h2><p id="facts"></p><p id="desc"></p>
+        <div id="versions"></div>
+        <div class="actions"><button class="primary" id="get" data-icon="download">下载视频</button><button id="save" aria-label="收藏"></button></div>
+        <div class="links"><a id="original" href="#" target="_blank" rel="noreferrer">作者原帖 ↗</a><a id="source" href="#" target="_blank" rel="noreferrer">趋势详情 ↗</a></div>
+      </section></div>
+  </dialog>
+  <dialog id="install" aria-label="下载插件"><section><div class="detail-bar"><b>Chrome 下载插件</b><button class="close" data-icon="close" aria-label="关闭"></button></div>
+    <p>在 Jump on the Trend 的视频详情页，直接选择主片或同款下载。使用工作台时无需安装。</p>
+    <ol><li>下载并解压插件包，保留解压后的文件夹。</li><li>在 Chrome 地址栏打开 <code>chrome://extensions</code>，开启开发者模式。</li><li>点击「加载已解压的扩展程序」，选择包含 manifest.json 的文件夹。</li><li>刷新<a href="https://jumponthetrend.app/trends/wassup-been-a-minute-ai-trend/" target="_blank" rel="noreferrer">示例详情页 ↗</a>，右下角可选版本。</li></ol>
+    <a href="/plugin.zip" download class="primary" data-icon="download">下载插件 ZIP</a></section>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

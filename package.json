@@ -1,0 +1,9 @@
+{
+  "name": "trend-desk",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "engines": {"node": ">=20.19"},
+  "scripts": {"start":"node server.mjs", "sync":"node source.mjs", "test":"node --test test.mjs"},
+  "dependencies": {"cheerio":"1.2.0"}
+}
