@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Trend Desk · 热门视频库</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css">
-  <script src="./app.js" defer></script>
+  <title>Trend Desk · 热门视频库</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=audio1">
+  <script src="./app.js?v=audio1" defer></script>
 </head>
 <body>
   <header><div class="bar page">
@@ -16,7 +16,9 @@
       <div class="right"><label class="search"><span data-icon="search"></span><input type="search" id="query" placeholder="搜索全库 · 视频、分类或关键词" aria-label="搜索视频"></label><button id="sync" data-icon="sync" title="立即同步" aria-label="立即同步"></button></div>
     </div>
     <div class="filters"><div id="tags"></div><div class="sort"><span data-icon="sort"></span><select id="order" aria-label="排序"><option value="source">来源排序</option><option value="views">播放量最高</option><option value="new">最新收录</option><option value="short">时长最短</option></select></div></div>
-    <div class="status"><span id="state" role="status">正在读取视频目录…</span><span id="hot-cache"></span><span id="hint">播放量为来源站估算</span></div>
+    <div class="status"><span id="state" role="status">正在读取视频目录…</span><span id="hot-cache"></span><span id="hint">播放量为来源站估算</span>
+      <label id="audio-filter" hidden><input type="checkbox" id="sound-only">仅看有声</label>
+    </div>
     <div id="grid" aria-live="polite"></div>
     <div id="empty" hidden><h2>没有匹配的视频</h2><p></p><button class="primary" id="clear">查看全部视频</button></div>
     <button id="more" hidden>加载更多</button>
@@ -26,7 +28,7 @@
     <div class="detail"><div class="stage"><video id="player" controls playsinline autoplay></video><div id="video-status" role="status"></div></div>
       <section><div class="detail-bar"><span>视频详情</span><button class="close" data-icon="close" aria-label="关闭"></button></div>
         <h2 id="video-title"></h2><p id="facts"></p><p id="desc"></p>
-        <div id="versions"></div>
+        <div id="versions"></div><p id="audio-note" hidden></p>
         <div class="actions"><button class="primary" id="get" data-icon="download">下载视频</button><button id="save" aria-label="收藏"></button></div>
         <div class="links"><a id="original" href="#" target="_blank" rel="noreferrer">作者原帖 ↗</a><a id="source" href="#" target="_blank" rel="noreferrer">趋势详情 ↗</a></div>
       </section></div>
@@ -38,7 +40,7 @@
   </dialog>
   <dialog id="save-online" aria-label="保存视频"><section>
     <div class="detail-bar"><b>保存视频</b><button class="close" data-icon="close" aria-label="关闭"></button></div>
-    <h2></h2><p>打开 MP4 后，在播放器菜单中选择「下载」，或右键选择「视频另存为」。</p>
+    <h2></h2><p><strong id="save-audio"></strong>打开 MP4 后，在播放器菜单中选择「下载」，或右键选择「视频另存为」。</p>
     <a id="mp4-link" target="_blank" rel="noreferrer" class="primary" data-icon="download">打开 MP4 ↗</a>
     <div class="links"><button id="show-plugin">安装一键下载插件</button><a id="detail-link" target="_blank" rel="noreferrer">原站详情 ↗</a></div>
   </section></dialog>

@@ -8,7 +8,7 @@ const interval=6*3600000;
 const site='https://nowww-123.github.io/trend-desk/';
 async function previous(){
   try{
-    const response=await fetch(site+'feed.json',{signal:AbortSignal.timeout(12000),redirect:'error'});
+    const response=await fetch(`${site}feed.json?sync=${Date.now()}`,{signal:AbortSignal.timeout(12000),redirect:'error'});
     if(response.status===404)return null;
     if(!response.ok)throw Error(`Previous feed HTTP ${response.status}`);
     const feed=await response.json();
@@ -77,7 +77,7 @@ export async function publish(folder,read=getHtml,last=null,probe=read===getHtml
     const prior=old.get(row.id);
     row.first=prior?.first||now;
     if(prior?.files?.length){
-      row.files=prior.files;
+      row.files=prior.files.map(file=>({...file}));
       if(prior.loop===row.loop && prior.path===row.path)row.checked=prior.checked;
     }
     if(!row.checked)missing.push(row);
@@ -92,17 +92,23 @@ export async function publish(folder,read=getHtml,last=null,probe=read===getHtml
   const ready=await batch(details,async row=>{
     const files=versions(await read(row.path),row);
     if(!files.length)throw Error('未找到视频详情');
-    if(files[0].path===row.files?.[0].path && row.files[0].hasAudio!=null)files[0].hasAudio=row.files[0].hasAudio;
+    const tracks=new Map(row.files?.map(f=>[f.path,f.hasAudio]));
+    for(const file of files){
+      if(tracks.has(file.path))file.hasAudio=tracks.get(file.path);
+    }
     row.files=files;row.checked=now;
   },delay);
   // Retain progress across rate limits. Unresolved rows remain first in the next sync.
   if(!ready)console.warn('暂停请求，已保留本次进度，下一次同步继续检查缺失的详情');
   if(ready&&probe){
-    const unknown=feed.rows.filter(r=>r.files && r.files[0].hasAudio==null);
-    console.log(`Checking ${unknown.length} MP4 headers`);
-    await batch(unknown,async row=>{
-      const main=row.files[0];
-      main.hasAudio=await probe(main.path);
+    const mains=feed.rows.map(r=>r.files?.[0]).filter(f=>f && f.hasAudio==null);
+    const others=feed.rows.flatMap(r=>r.files?.slice(1)??[]).filter(f=>f.hasAudio==null);
+    // Check new files before retrying inconclusive headers. Keep room for the next sync.
+    others.sort((a,b)=>Number(a.hasAudio===null)-Number(b.hasAudio===null));
+    const queue=[...mains,...others.slice(0,150)];
+    console.log(`Checking ${queue.length} MP4 headers (${mains.length} main videos)`);
+    await batch(queue,async file=>{
+      file.hasAudio=await probe(file.path);
     },delay);
   }
   // Publish only the static client and public metadata. Never copy the local cache.

@@ -8,9 +8,16 @@ const tabs={top:'热门趋势',all:'全部视频',saved:'我的收藏'};
 const online=document.documentElement.dataset.mode==='pages';
 const origin='https://jumponthetrend.app';
 const poster=row=>online?(row.poster?origin+row.poster:''):'/poster/'+row.id;
-const variants=row=>row.files?.length?row.files:[{path:row.loop}];
+const variants=row=>row.files?.length?row.files:[{path:row.loop,fallback:true}];
+function audioLabel(item){
+  if(item.hasAudio===true)return '有声';
+  if(item.hasAudio===false)return '无音轨';
+  if(item.audio)return '原站有声版 · 待核验';
+  return item.fallback?'预览 · 待核验':'音轨待核验';
+}
 let feed={rows:[],cats:{}},tab=online?'all':'top',tag='',expanded=false,limit=24,selected,version=0,toastTimer,requestId=0;
 if(online){
+  $('#audio-filter').hidden=false;
   $('#sync').title='刷新已发布目录';$('#sync').setAttribute('aria-label',$('#sync').title);
   $('#install p').textContent='在原站保存主片或同款。安装 v1.1 版后，刷新本页也可以直接点击下载。';
   document.querySelector('nav').prepend($('[data-tab=all]'));
@@ -30,6 +37,7 @@ async function download(row,i,btn){
     $('#mp4-link').href=origin+file.path;
     $('#detail-link').href=origin+row.path;
     $('#save-online h2').textContent=row.title;
+    $('#save-audio').textContent=file.hasAudio===false?'此文件没有音轨，下载后也没有声音。':audioLabel(file);
     $('#save-online').showModal();
     return;
   }
@@ -49,6 +57,10 @@ function card(r){
   const play=make('span','play');play.append(icon('play',true));
   const duration=r.seconds?Math.floor(r.seconds/60)+':'+String(Math.round(r.seconds%60)).padStart(2,'0'):'图集';
   visual.append(img,play,make('span','duration',duration));
+  if(online){
+    const main=variants(r)[0];
+    visual.append(make('span','sound-label'+(main.hasAudio?' yes':''),main.hasAudio==null?'待核验':audioLabel(main)));
+  }
   const chips=r.cats.filter(k=>!['top','real','friends','solo'].includes(k)).slice(0,2);
   if(!chips.length)chips.push(...r.cats.filter(k=>k!=='top').slice(0,1));
   const save=make('button','bookmark');star(save,r.id);
@@ -72,18 +84,20 @@ function render(){
     const btn=make('button',tag===k?'active':'',k?label(k):'全部分类');btn.setAttribute('aria-pressed',tag===k);btn.onclick=()=>{tag=k;limit=24;render();};tags.append(btn);
   }
   if(options.length>7){const more=make('button','expand',expanded?'收起':'更多');more.append(icon('chevron'));more.onclick=()=>{expanded=!expanded;render();};tags.append(more);}
-  let filtered=rows.filter(r=>!tag||r.cats.includes(tag));
+  const soundOnly=online&&$('#sound-only').checked;
+  let filtered=rows.filter(r=>(!tag||r.cats.includes(tag))&&(!soundOnly||r.files?.[0]?.hasAudio===true));
   const compare={new:(a,b)=>b.first.localeCompare(a.first),views:(a,b)=>b.views-a.views,short:(a,b)=>(a.seconds||Infinity)-(b.seconds||Infinity)}[$('#order').value];
   if(compare)filtered.sort(compare);
   $('#count').textContent=`${filtered.length} 条`;$('#grid').replaceChildren(...filtered.slice(0,limit).map(card));
   $('#empty').hidden=!!filtered.length;$('#empty p').textContent=tab==='saved'&&!saved.size?'点击视频右上角的书签，保存在这个浏览器里。':'试试其他关键词或分类。';
+  if(soundOnly)$('#empty p').textContent='当前结果里没有已确认有音轨的主片。可以取消「仅看有声」再试。';
   $('#more').hidden=limit>=filtered.length;$('#more').textContent=`加载更多 · 还有 ${Math.max(0,filtered.length-limit)} 条`;
 }
 async function openVideo(row){
   selected=row;const ticket=++requestId;version=0;
   $('#video-title').textContent=row.title;$('#facts').textContent=[row.views?'约 '+views(row.views)+' 次播放':'',row.seconds?row.seconds+' 秒':'图集预览',row.cats.filter(c=>c!=='top').slice(0,3).map(label).join(' · ')].filter(Boolean).join('  /  ');
   $('#desc').textContent=row.desc;$('#source').href='https://jumponthetrend.app'+row.path;$('#original').hidden=true;
-  $('#versions').replaceChildren();$('#get').disabled=true;star($('#save'),row.id);player.poster=poster(row);
+  $('#versions').replaceChildren();$('#audio-note').hidden=true;$('#get').disabled=true;star($('#save'),row.id);player.poster=poster(row);
   $('#video-status').textContent='正在读取视频…';viewer.showModal();
   try{
     const files=online?variants(row):await json('/api/item/'+row.id);if(ticket!==requestId)return;
@@ -92,19 +106,23 @@ async function openVideo(row){
       $('#versions').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('chosen',i===j));
       $('#video-status').textContent='加载中…';player.src=online?origin+item.path:`/watch/${row.id}/${i}`;player.play().catch(()=>{});
       if(online){$('#get').dataset.detail=row.path;$('#get').dataset.file=item.path;}
+      updateLabels();
       $('#get').disabled=false;$('#get').onclick=()=>download(row,i,$('#get'));
     };
     function updateLabels(){
       files.forEach((item,i)=>{
-        const note=item.hasAudio===false?'无音轨':item.hasAudio||item.audio?'有声版':'预览版';
+        const note=audioLabel(item);
         const info=[i&&item.views?views(item.views)+' 播放':'',note,item.cached?'已缓存':''].filter(Boolean);
         $('#versions').children[i].querySelector('small').textContent=info.join(' · ');
       });
+      const current=files[version],note=$('#audio-note');
+      note.hidden=current.hasAudio===true;
+      note.textContent=current.hasAudio===false?'这个版本没有音轨，下载后也没有声音。':current.audio?'已选原站有声版，音轨还未核验。':'此预览可能没有声音，建议先试听再下载。';
+      if(version&&files[0].hasAudio===true)note.textContent+=' 可切回有声主视频。';
     }
     files.forEach((item,i)=>{
       const button=make('button','version');button.append(make('span','',i?`同款 ${i} · ${item.author}`:`主视频 ${item.by || ''}`),make('small'));button.onclick=()=>select(i);$('#versions').append(button);
     });
-    updateLabels();
     player.onloadedmetadata=async()=>{
       const i=version;
       if(online||files[i]?.cached)return;
@@ -125,7 +143,8 @@ $('#show-plugin').onclick=()=>{$('#save-online').close();$('#install').showModal
 function switchTab(t){tab=t;tag='';expanded=false;limit=24;$('#query').value='';render();}
 document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>switchTab(el.dataset.tab));
 $('#query').oninput=()=>{tab='all';limit=24;tag='';render();};$('#order').onchange=()=>{limit=24;render();};
-$('#clear').onclick=()=>switchTab('all');$('#more').onclick=()=>{limit+=24;render();};
+$('#sound-only').onchange=()=>{limit=24;render();};
+$('#clear').onclick=()=>{$('#sound-only').checked=false;switchTab('all');};$('#more').onclick=()=>{limit+=24;render();};
 async function refresh(){
   try{
     const current=online?await json('./feed.json',{cache:'no-cache'}):await json('/api/feed');
@@ -135,7 +154,7 @@ async function refresh(){
     $('#state').title=feed.next?'下次同步 '+time(feed.next):'';
     $('#state').classList.toggle('error',!!feed.failure);
     const hot=feed.hot;
-    $('#hot-cache').textContent=online?`全库 ${feed.rows.length} 条 · 热门 ${feed.rows.filter(r=>r.cats.includes('top')).length} 条`:hot?`热门已缓存 ${hot.ready}/${hot.total}${hot.failed?' · '+hot.failed+' 条失败':''}`:'';
+    $('#hot-cache').textContent=online?`全库 ${feed.rows.length} 条 · 热门 ${feed.rows.filter(r=>r.cats.includes('top')).length} 条 · 有声 ${feed.rows.filter(r=>r.files?.[0]?.hasAudio===true).length} 条`:hot?`热门已缓存 ${hot.ready}/${hot.total}${hot.failed?' · '+hot.failed+' 条失败':''}`:'';
     if(changed)render();
     clearTimeout(refresh.timer);
     if(feed.busy||hot&&hot.ready+hot.failed<hot.total)refresh.timer=setTimeout(refresh,8000);

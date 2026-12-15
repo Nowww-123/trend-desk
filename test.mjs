@@ -82,6 +82,17 @@ test('主片音轨检测结果随文件复用，换版后重新检测',async()=>
   const next=await publish(dir,async path=>path==='/trends/'?page:detail.replace('v=3','v=7'),cached,async()=>false);
   assert.equal(next.rows[0].files[0].hasAudio,false);
 });
+test('主片与同款音轨分别检测，同款重排时按文件保留结果',async()=>{
+  const {publish}=await import('./pages.mjs');
+  const dir=await mkdtemp(join(tmpdir(),'desk-variants-'));
+  const first=await publish(dir,async path=>path==='/trends/'?page:detail,null,async path=>path.includes('sound.mp4'));
+  assert.deepEqual(first.rows[0].files.map(f=>f.hasAudio),[true,false]);
+  const added='<script>{"@type":"VideoObject","contentUrl":"/trends/hill/popular/88.mp4"}</script>';
+  const probes=[];
+  const next=await publish(dir,async path=>path==='/trends/'?page:added+detail,first,async path=>{probes.push(path);return true;});
+  assert.deepEqual(probes,['/trends/hill/popular/88.mp4']);
+  assert.deepEqual(next.rows[0].files.map(f=>f.hasAudio),[true,true,false]);
+});
 test('限流时保留已解决的主片并停止请求，下次只处理缺失的视频',async()=>{
   const {publish}=await import('./pages.mjs');
   const dir=await mkdtemp(join(tmpdir(),'desk-limit-'));
