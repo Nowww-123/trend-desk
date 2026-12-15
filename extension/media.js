@@ -34,8 +34,11 @@
     }
     const slug = row?.id || info?.slug || videos[0]?.contentUrl?.match(/\/trends\/([\w-]+)\/loop\.mp4/)?.[1];
     if (!slug) return [];
-    const loop = [row?.loop, info?.loop, ...videos.map(v=>v.contentUrl)].map(x=>media(x, slug, 'loop')).find(Boolean);
+    const listedLoop = [info?.loop, ...videos.map(v=>v.contentUrl)].map(x=>media(x, slug, 'loop')).find(Boolean);
     const sound = media(info?.sound, slug, 'sound');
+    // The catalog alone is not evidence that a detail page was read successfully.
+    if (row && !sound && info?.slug !== slug && !listedLoop) return [];
+    const loop = listedLoop || media(row?.loop, slug, 'loop');
     if (!loop && !sound) return [];
     const items = [{path:sound || loop, by:info?.source?.by || info?.embed?.by || '', audio:!!sound,
       source:external(info?.source?.url) || external(info?.embed?.url), id:slug}];

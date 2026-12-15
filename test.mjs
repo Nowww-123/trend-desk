@@ -25,6 +25,63 @@ test('公开站独立构建，使用相对路径，只发布白名单文件和�
   assert.deepEqual(second.rows[0].files,feed.rows[0].files);
   await assert.rejects(publish(join(dir,'empty'),async()=>'<html></html>'));
 });
+test('普通视频超过一批时，末尾主片仍使用原站有声版，重复构建复用已查详情',async()=>{
+  const {publish}=await import('./pages.mjs');
+  const dir=await mkdtemp(join(tmpdir(),'desk-library-'));
+  const cards=Array.from({length:30},(_,i)=>card.replace(' top ',' ').replaceAll('hill',`clip${i}`)).join('');
+  const read=async path=>path==='/trends/'?cards:detail.replaceAll('hill',path.split('/')[2].replace('-ai-trend',''));
+  const feed=await publish(dir,read);
+  const disk=JSON.parse(await readFile(join(dir,'feed.json'),'utf8'));
+  assert.equal(disk.rows.at(-1).files?.[0].path,'/trends/clip29/sound.mp4?v=3');
+  assert.equal(disk.rows.filter(r=>r.files?.[0].audio).length,30);
+  let requests=0;
+  delete feed.rows[20].files;
+  const next=await publish(dir,async path=>{if(path!=='/trends/')requests++;return read(path);},feed);
+  assert.equal(next.rows[20].files[0].path,'/trends/clip20/sound.mp4?v=3');
+  assert.equal(requests,1);
+});
+test('详情页损坏或临时不可用时保留原有有声版，恢复后再更新',async()=>{
+  const {publish}=await import('./pages.mjs');
+  const dir=await mkdtemp(join(tmpdir(),'desk-stale-'));
+  const feed=await publish(dir,async path=>path==='/trends/'?page:detail);
+  const changed=page.replace('loop.mp4?v=2','loop.mp4?v=5');
+  const stale=await publish(dir,async path=>path==='/trends/'?changed:'<html>error</html>',feed);
+  assert.equal(stale.rows[0].files?.[0].path,'/trends/hill/sound.mp4?v=3');
+  const next=await publish(dir,async path=>path==='/trends/'?changed:detail.replace('v=3','v=6'),stale);
+  assert.equal(next.rows[0].files[0].path,'/trends/hill/sound.mp4?v=6');
+});
+test('来源只有预览时不把 audio 标志当成真实音轨，错误页不能冒充已查详情',()=>{
+  const row=mod.catalog(page).rows[0];
+  const [file]=mod.versions(`<script>window.T0 = {"slug":"hill","loop":"${row.loop}","audio":true,"sound":null};</script>`,row);
+  assert.equal(file.audio,false);
+  assert.deepEqual(mod.versions('<html>error</html>',row),[]);
+});
+test('只用完整的 MP4 影片元数据判定无音轨，截断的数据保持未知',async()=>{
+  const {probeAudio}=await import('./pages.mjs');
+  function box(name,data){
+    const bytes=Buffer.alloc(data.length+8);
+    bytes.writeUInt32BE(bytes.length);bytes.write(name,4);data.copy(bytes,8);return bytes;
+  }
+  const track=type=>box('trak',box('mdia',box('hdlr',Buffer.from(`00000000${type}`))));
+  const audio=box('moov',Buffer.concat([track('vide'),track('soun')]));
+  const silent=box('moov',track('vide'));
+  const probe=bytes=>probeAudio('/trends/hill/loop.mp4',async()=>new Response(bytes,{status:206}));
+  assert.equal(await probe(audio),true);
+  assert.equal(await probe(silent),false);
+  assert.equal(await probe(audio.subarray(0,silent.length)),null);
+  assert.equal(await probe(Buffer.from('not an mp4')),null);
+});
+test('主片音轨检测结果随文件复用，换版后重新检测',async()=>{
+  const {publish}=await import('./pages.mjs');
+  const dir=await mkdtemp(join(tmpdir(),'desk-audio-'));
+  const read=async path=>path==='/trends/'?page:detail;
+  const feed=await publish(dir,read,null,async path=>path==='/trends/hill/sound.mp4?v=3');
+  assert.equal(feed.rows[0].files[0].hasAudio,true);
+  const cached=await publish(dir,read,feed,async()=>false);
+  assert.equal(cached.rows[0].files[0].hasAudio,true);
+  const next=await publish(dir,async path=>path==='/trends/'?page:detail.replace('v=3','v=7'),cached,async()=>false);
+  assert.equal(next.rows[0].files[0].hasAudio,false);
+});
 test('目录去重并保留分类、数值和时长，排除纯图片',()=>{
   assert.ok(mod.catalog); const rows=mod.catalog(page).rows;
   assert.equal(rows.length,1); assert.equal(rows[0].title,'Hill & Lake');assert.equal(rows[0].views,44800000);assert.equal(rows[0].seconds,15);assert.ok(rows[0].cats.includes('top'));

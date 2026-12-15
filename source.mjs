@@ -49,6 +49,17 @@ export function versions(html, row) {
   return parser.parseScripts($('script:not([src])').toArray().map(el=>$(el).text()),row);
 }
 
+export function audioTrack(buf){
+  // An MP4 handler reference box stores its track type 12 bytes after 'hdlr'.
+  let video=false;
+  for(let offset=buf.indexOf('hdlr');offset>=0;offset=buf.indexOf('hdlr',offset+4)){
+    const type=buf.toString('ascii',offset+12,offset+16);
+    if(type==='soun')return true;
+    if(type==='vide')video=true;
+  }
+  return video?false:null;
+}
+
 export async function request(path, options={}) {
   if (!/^\/trends\/(?:[\w-]+\/)?$/.test(path) && !/^\/trends\/[\w-]+\/(?:sound|loop|popular\/[\w-]+)\.mp4(?:\?[^#]*)?$/.test(path) && !/^\/(cards|trends)\/[\w/-]+\.(webp|jpg|jpeg|png|avif)(\?v=\d+)?$/.test(path)) throw Error('未知资源');
   const response = await fetch(origin+path, {redirect:'error', signal:AbortSignal.timeout(35000),

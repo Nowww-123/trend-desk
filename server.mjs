@@ -4,7 +4,7 @@ import {createHash, timingSafeEqual, randomUUID} from 'node:crypto';
 import {readFile, writeFile, rename, mkdir, readdir, stat, unlink} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {cached,sync,root,dataFile,request,getHtml,versions,save} from './source.mjs';
+import {audioTrack,cached,sync,root,dataFile,request,getHtml,versions,save} from './source.mjs';
 
 const hour=3600000;
 const content=new Map([['/','index.html'],['/app.js','app.js'],['/style.css','style.css'],['/icon.svg','icon.svg']]);
@@ -12,16 +12,6 @@ const formats={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-
 const digest=x=>createHash('sha256').update(x).digest();
 const inflight=new Map();
 const mediaFile=(dir,path,image=false)=>join(dir,'media',digest(path).toString('hex')+(image?'.img':'.mp4'));
-function audioTrack(buf){
-  // An MP4 handler reference box stores its track type 12 bytes after 'hdlr'.
-  let video=false;
-  for(let offset=buf.indexOf('hdlr');offset>=0;offset=buf.indexOf('hdlr',offset+4)){
-    const type=buf.toString('ascii',offset+12,offset+16);
-    if(type==='soun')return true;
-    if(type==='vide')video=true;
-  }
-  return video?false:null;
-}
 async function cacheInfo(dir,item){
   try{
     const bytes=await readFile(mediaFile(dir,item.path));
