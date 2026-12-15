@@ -93,6 +93,21 @@ test('主片与同款音轨分别检测，同款重排时按文件保留结果',
   assert.deepEqual(probes,['/trends/hill/popular/88.mp4']);
   assert.deepEqual(next.rows[0].files.map(f=>f.hasAudio),[true,true,false]);
 });
+test('详情重定向时检查目录预览的真实音轨，恢复后重新查有声版',async()=>{
+  const {publish}=await import('./pages.mjs');
+  const dir=await mkdtemp(join(tmpdir(),'desk-redirect-'));
+  const cards=card.replace(' top ',' ');
+  const initial=await publish(dir,async path=>{
+    if(path==='/trends/')return cards;
+    throw Error('redirect');
+  },null,async path=>path.includes('sound.mp4'));
+  assert.equal(initial.rows[0].files?.[0].hasAudio,false);
+  assert.equal(initial.rows[0].files[0].fallback,true);
+  assert.equal(initial.rows[0].checked,undefined);
+  const next=await publish(dir,async path=>path==='/trends/'?cards:detail,initial,async path=>path.includes('sound.mp4'));
+  assert.equal(next.rows[0].files[0].hasAudio,true);
+  assert.equal(next.rows[0].files[0].path,'/trends/hill/sound.mp4?v=3');
+});
 test('限流时保留已解决的主片并停止请求，下次只处理缺失的视频',async()=>{
   const {publish}=await import('./pages.mjs');
   const dir=await mkdtemp(join(tmpdir(),'desk-limit-'));

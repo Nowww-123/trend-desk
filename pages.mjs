@@ -76,7 +76,7 @@ export async function publish(folder,read=getHtml,last=null,probe=read===getHtml
   for(const row of feed.rows){
     const prior=old.get(row.id);
     row.first=prior?.first||now;
-    if(prior?.files?.length){
+    if(prior?.files?.length && (!prior.files[0].fallback || prior.loop===row.loop)){
       row.files=prior.files.map(file=>({...file}));
       if(prior.loop===row.loop && prior.path===row.path)row.checked=prior.checked;
     }
@@ -101,11 +101,17 @@ export async function publish(folder,read=getHtml,last=null,probe=read===getHtml
   // Retain progress across rate limits. Unresolved rows remain first in the next sync.
   if(!ready)console.warn('暂停请求，已保留本次进度，下一次同步继续检查缺失的详情');
   if(ready&&probe){
+    // A retired detail URL may redirect to an unrelated clip. Check this card's
+    // own preview without marking its detail resolved or following the redirect.
+    for(const row of feed.rows){
+      if(!row.files)row.files=[{id:row.id,path:row.loop,fallback:true}];
+    }
     const mains=feed.rows.map(r=>r.files?.[0]).filter(f=>f && f.hasAudio==null);
     const others=feed.rows.flatMap(r=>r.files?.slice(1)??[]).filter(f=>f.hasAudio==null);
     // Check new files before retrying inconclusive headers. Keep room for the next sync.
     others.sort((a,b)=>Number(a.hasAudio===null)-Number(b.hasAudio===null));
-    const queue=[...mains,...others.slice(0,150)];
+    const remaining=Math.max(0,1600-details.length-mains.length);
+    const queue=[...mains,...others.slice(0,remaining)];
     console.log(`Checking ${queue.length} MP4 headers (${mains.length} main videos)`);
     await batch(queue,async file=>{
       file.hasAudio=await probe(file.path);
@@ -118,7 +124,7 @@ export async function publish(folder,read=getHtml,last=null,probe=read===getHtml
   for(const file of ['app.js','style.css','icon.svg'])await copyFile(join(root,'public',file),join(folder,file));
   await copyFile(join(root,'Trend-Desk-Chrome.zip'),join(folder,'plugin.zip'));
   await writeFile(join(folder,'feed.json'),JSON.stringify(feed));
-  console.log(`Pages: ${feed.rows.length} videos, ${feed.rows.filter(r=>r.files).length} detailed, ${feed.rows.filter(r=>r.files?.[0].hasAudio).length} with audio`);
+  console.log(`Pages: ${feed.rows.length} videos, ${feed.rows.filter(r=>r.checked).length} detailed, ${feed.rows.filter(r=>r.files?.[0].hasAudio).length} with audio`);
   return feed;
 }
 
