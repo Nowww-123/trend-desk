@@ -86,7 +86,8 @@ export async function publish(folder,read=getHtml,last=null,probe=read===getHtml
   }
   rotate.sort((a,b)=>a.checked.localeCompare(b.checked));
   const details=[...missing,...hot,...rotate.slice(0,24)];
-  const delay=read===getHtml?250:0;
+  // Keep well below the burst that previously caused a 429 at 120 requests.
+  const delay=read===getHtml?650:0;
   console.log(`Checking ${details.length} detail pages (${missing.length} new or changed)`);
   const ready=await batch(details,async row=>{
     const files=versions(await read(row.path),row);
@@ -94,7 +95,8 @@ export async function publish(folder,read=getHtml,last=null,probe=read===getHtml
     if(files[0].path===row.files?.[0].path && row.files[0].hasAudio!=null)files[0].hasAudio=row.files[0].hasAudio;
     row.files=files;row.checked=now;
   },delay);
-  if(!ready && feed.rows.some(r=>!r.files))throw Error('详情请求过多或连续失败，保留上次发布的页面');
+  // Retain progress across rate limits. Unresolved rows remain first in the next sync.
+  if(!ready)console.warn('暂停请求，已保留本次进度，下一次同步继续检查缺失的详情');
   if(ready&&probe){
     const unknown=feed.rows.filter(r=>r.files && r.files[0].hasAudio==null);
     console.log(`Checking ${unknown.length} MP4 headers`);

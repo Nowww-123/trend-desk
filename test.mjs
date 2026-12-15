@@ -82,6 +82,23 @@ test('主片音轨检测结果随文件复用，换版后重新检测',async()=>
   const next=await publish(dir,async path=>path==='/trends/'?page:detail.replace('v=3','v=7'),cached,async()=>false);
   assert.equal(next.rows[0].files[0].hasAudio,false);
 });
+test('限流时保留已解决的主片并停止请求，下次只处理缺失的视频',async()=>{
+  const {publish}=await import('./pages.mjs');
+  const dir=await mkdtemp(join(tmpdir(),'desk-limit-'));
+  const cards=Array.from({length:12},(_,i)=>card.replace(' top ',' ').replaceAll('hill',`clip${i}`)).join('');
+  const read=async path=>path==='/trends/'?cards:detail.replaceAll('hill',path.split('/')[2].replace('-ai-trend',''));
+  let calls=0;
+  const partial=await publish(dir,async path=>{
+    if(path!=='/trends/'&&++calls>=3)throw Object.assign(Error('limited'),{status:429});
+    return read(path);
+  });
+  assert.ok(calls<12);
+  assert.equal(partial.rows.filter(r=>r.files).length,2);
+  const resumed=[];
+  const next=await publish(dir,async path=>{resumed.push(path);return read(path);},partial);
+  assert.ok(!resumed.includes('/trends/clip0-ai-trend/'));
+  assert.equal(next.rows.filter(r=>r.files?.[0].audio).length,12);
+});
 test('目录去重并保留分类、数值和时长，排除纯图片',()=>{
   assert.ok(mod.catalog); const rows=mod.catalog(page).rows;
   assert.equal(rows.length,1); assert.equal(rows[0].title,'Hill & Lake');assert.equal(rows[0].views,44800000);assert.equal(rows[0].seconds,15);assert.ok(rows[0].cats.includes('top'));
